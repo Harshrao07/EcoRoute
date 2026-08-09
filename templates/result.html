@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Route Analysis Results - EcoRoute</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+      /* Small inline styles to improve immediate appearance */
+      body { background: #f7fbfb; }
+      .card { border-radius: 12px; }
+      .route-img-wrap { background: #fafafa; padding: 18px; border-radius: 10px; }
+      .legend-badge { display:inline-block; width:30px; height:10px; vertical-align:middle; margin-right:8px; border-radius:3px; }
+      .legend-eco { background: linear-gradient(90deg, #37b24d, #2e8b57); box-shadow:0 2px 6px rgba(0,0,0,0.08); }
+      .legend-base { background: repeating-linear-gradient(90deg, #2b7bff 0 6px, rgba(0,0,0,0) 6px 12px); box-shadow:0 2px 6px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body>
+  <div class="container py-5">
+    {% if error %}
+      <!-- Error Display -->
+      <div class="card shadow-lg">
+        <div class="card-body p-5 text-center">
+          <div class="mb-4">
+            <svg width="80" height="80" fill="currentColor" class="text-danger" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" stroke-width="3"/>
+              <path d="M 25 25 L 55 55 M 55 25 L 25 55" stroke="currentColor" stroke-width="3"/>
+            </svg>
+          </div>
+          <h2 class="text-danger mb-3">⚠️ Error</h2>
+          <p class="lead">{{ error }}</p>
+          <a href="/" class="btn btn-primary btn-lg mt-3">← Back to Home</a>
+        </div>
+      </div>
+    {% else %}
+      <!-- Results Display -->
+      <div class="card shadow-lg">
+        <div class="card-body p-5">
+          <!-- Header -->
+          <div class="text-center mb-4">
+            <h1 class="display-5 text-success mb-3">📊 Route Analysis Results</h1>
+            <p class="lead">From <strong>{{ source }}</strong> to <strong>{{ destination }}</strong></p>
+          </div>
+
+          <!-- Route Comparison Cards -->
+          <div class="row g-4 mb-4">
+            <!-- Eco Route Card -->
+            <div class="col-md-6">
+              <div class="card h-100 border-success border-3 shadow-sm">
+                <div class="card-header bg-success text-white">
+                  <h5 class="mb-0">🌿 Eco-Friendly Route</h5>
+                </div>
+                <div class="card-body">
+                  <p class="mb-3">
+                    <strong>Path:</strong>
+                    <span class="text-success fw-bold">
+                      {{ ' → '.join(eco_route.path) }}
+                    </span>
+                  </p>
+
+                  <table class="table table-sm mb-0">
+                    <tbody>
+                      <tr>
+                        <td><strong>Distance:</strong></td>
+                        <td>{{ eco_route.distance }} km</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Fuel:</strong></td>
+                        <td>{{ eco_route.fuel }} liters</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Emission:</strong></td>
+                        <td>{{ eco_route.emission }} kg CO₂</td>
+                      </tr>
+                      <tr class="table-success">
+                        <td><strong>EcoScore:</strong></td>
+                        <td><span class="badge bg-success fs-6">{{ eco_score }}/100</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div class="mt-3">
+                    {% if eco_constraints.satisfied %}
+                      <span class="badge bg-success p-2">✓ Constraints Satisfied</span>
+                    {% else %}
+                      <span class="badge bg-danger p-2">✗ Constraints Violated</span>
+                      {% if not eco_constraints.distance_ok %}
+                        <small class="d-block mt-1 text-danger">Distance exceeds limit</small>
+                      {% endif %}
+                      {% if not eco_constraints.emission_ok %}
+                        <small class="d-block mt-1 text-danger">Emission exceeds limit</small>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Baseline Route Card -->
+            <div class="col-md-6">
+              <div class="card h-100 border-primary border-3 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                  <h5 class="mb-0">🗺️ Baseline (Shortest) Route</h5>
+                </div>
+                <div class="card-body">
+                  <p class="mb-3">
+                    <strong>Path:</strong>
+                    <span class="text-primary fw-bold">
+                      {{ ' → '.join(baseline_route.path) }}
+                    </span>
+                  </p>
+
+                  <table class="table table-sm mb-0">
+                    <tbody>
+                      <tr>
+                        <td><strong>Distance:</strong></td>
+                        <td>{{ baseline_route.distance }} km</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Fuel:</strong></td>
+                        <td>{{ baseline_route.fuel }} liters</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Emission:</strong></td>
+                        <td>{{ baseline_route.emission }} kg CO₂</td>
+                      </tr>
+                      <tr class="table-primary">
+                        <td><strong>EcoScore:</strong></td>
+                        <td><span class="badge bg-primary fs-6">{{ baseline_score }}/100</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div class="mt-3">
+                    {% if baseline_constraints.satisfied %}
+                      <span class="badge bg-success p-2">✓ Constraints Satisfied</span>
+                    {% else %}
+                      <span class="badge bg-danger p-2">✗ Constraints Violated</span>
+                      {% if not baseline_constraints.distance_ok %}
+                        <small class="d-block mt-1 text-danger">Distance exceeds limit</small>
+                      {% endif %}
+                      {% if not baseline_constraints.emission_ok %}
+                        <small class="d-block mt-1 text-danger">Emission exceeds limit</small>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Comparison Analysis -->
+          <div class="card bg-light mb-4">
+            <div class="card-body">
+              <h5 class="card-title mb-3">📈 Comparison Analysis</h5>
+              <div class="row text-center">
+                <div class="col-md-4">
+                  <h6 class="text-muted">Emission Reduction</h6>
+                  {% if emission_reduction > 0 %}
+                    <h3 class="text-success">{{ emission_reduction }}%</h3>
+                    <small class="text-success">Eco route is greener! 🌱</small>
+                  {% else %}
+                    <h3 class="text-warning">{{ emission_reduction }}%</h3>
+                    <small class="text-muted">Baseline is more efficient in this case</small>
+                  {% endif %}
+                </div>
+                <div class="col-md-4">
+                  <h6 class="text-muted">Distance Difference</h6>
+                  <h3>{{ '%.1f'|format((eco_route.distance - baseline_route.distance)|abs) }} km</h3>
+                  <small class="text-muted">
+                    {% if eco_route.distance > baseline_route.distance %}
+                      Eco route is longer
+                    {% else %}
+                      Eco route is shorter
+                    {% endif %}
+                  </small>
+                </div>
+                <div class="col-md-4">
+                  <h6 class="text-muted">Fuel Difference</h6>
+                  <h3>{{ '%.1f'|format((eco_route.fuel - baseline_route.fuel)|abs) }} L</h3>
+                  <small class="text-muted">
+                    {% if eco_route.fuel > baseline_route.fuel %}
+                      Eco route uses more fuel
+                    {% else %}
+                      Eco route uses less fuel
+                    {% endif %}
+                  </small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Constraints Info -->
+          <div class="alert alert-info">
+            <strong>Applied Constraints:</strong>
+            Max Distance = {{ max_distance }} km |
+            Max Emission = {{ max_emission }} kg CO₂
+          </div>
+
+          <!-- Route Visualization -->
+          <div class="card mb-4">
+            <div class="card-body">
+              <h5 class="card-title text-center mb-3">🗺️ Route Visualization</h5>
+
+              <div class="text-center route-img-wrap">
+                {% if image_path %}
+                  <!-- IMPORTANT: image_path already contains url_for(...) from server -->
+                  <img src="{{ image_path }}" 
+                       alt="Route Map" 
+                       class="img-fluid rounded shadow-sm"
+                       style="max-width: 100%; height: auto; display:block; margin:0 auto;">
+                {% else %}
+                  <div class="alert alert-secondary mb-0">Route image not available.</div>
+                {% endif %}
+              </div>
+
+              <div class="text-center mt-3">
+                <span class="me-3"><span class="legend-badge legend-eco"></span> Eco Route (Green)</span>
+                <span><span class="legend-badge legend-base"></span> Baseline Route (Blue, Dashed)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="row g-3">
+            <div class="col-md-4">
+              <a href="/" class="btn btn-success btn-lg w-100">🔄 Plan Another Route</a>
+            </div>
+            <div class="col-md-4">
+              <a href="/download_results" class="btn btn-primary btn-lg w-100" download>📥 Download CSV Results</a>
+            </div>
+            <div class="col-md-4">
+              <button onclick="window.print()" class="btn btn-secondary btn-lg w-100">🖨️ Print Results</button>
+            </div>
+          </div>
+
+          <!-- Technical Details -->
+          <div class="mt-4 pt-4 border-top">
+            <details>
+              <summary class="fw-bold text-muted" style="cursor: pointer;">🔍 Technical Details & Algorithms Used</summary>
+              <div class="mt-3 small text-muted">
+                <p><strong>Eco Route Algorithm:</strong> A* with custom eco-cost function (ALPHA=0.3 × distance + BETA=0.4 × emission + GAMMA=0.3 × fuel)</p>
+                <p><strong>Baseline Algorithm:</strong> Dijkstra's shortest path based on distance only</p>
+                <p><strong>Fuzzy Logic Rules:</strong></p>
+                <ul>
+                  <li>Short distance AND Low emission → Good Score (70-100)</li>
+                  <li>Medium distance AND Medium emission → Average Score (40-70)</li>
+                  <li>Long distance OR High emission → Poor Score (0-40)</li>
+                </ul>
+                <p><strong>CSP Constraints:</strong> Hard constraints on maximum distance and emission values</p>
+              </div>
+            </details>
+          </div>
+
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
